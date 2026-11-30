@@ -1,5 +1,6 @@
 harvester-installer.log
 harvester-v*-artifacts
+suse-virtualization-v*-artifacts
 *.iso
 *.log
 *.qcow2

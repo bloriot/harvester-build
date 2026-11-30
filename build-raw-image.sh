@@ -11,7 +11,8 @@ set -e
 # Configuration Variables & Defaults
 # ============================================================================
 VERSION=""
-PROJECT_PREFIX="harvester"
+PRODUCT="harvester"      # Artifact name prefix (e.g. harvester, suse-virtualization)
+PROJECT_PREFIX=""
 ARCH="amd64"
 ARTIFACTS_DIR="harvester-build/harvester-installer/dist/artifacts" # Default path
 VM_MEMORY=8192
@@ -40,6 +41,7 @@ usage() {
     echo "  -f, --format [raw-zst|qcow2] Set output format (default: raw-zst)"
     echo "  -v, --version [VERSION]      Set specific version (auto-detected if empty)"
     echo "  -d, --dir [DIRECTORY]        Set artifacts directory"
+    echo "  -p, --product [NAME]         Artifact name prefix (default: harvester)"
     echo "  -c, --cpus [N]               Number of vCPUs (default: 2 cores x 2 threads)"
     echo "  -m, --memory [MB]            VM memory in MB (default: 8192, or 4096 on hosts with < 8.5 GB RAM)"
     echo "  -s, --disk-size [SIZE]       Virtual disk size, e.g. 250G (default: 250G)"
@@ -73,6 +75,7 @@ while [[ "$#" -gt 0 ]]; do
         -f|--format) OUTPUT_FORMAT="$2"; shift ;;
         -v|--version) VERSION="$2"; shift ;;
         -d|--dir) ARTIFACTS_DIR="$2"; shift ;;
+        -p|--product) PRODUCT="$2"; shift ;;
         -c|--cpus) CPUS="$2"; shift ;;
         -m|--memory) MEMORY="$2"; shift ;;
         -s|--disk-size) DISK_SIZE="$2"; shift ;;
@@ -145,18 +148,18 @@ fi
 # ============================================================================
 if [ -z "$VERSION" ]; then
   # FIX: Wildcard * must be OUTSIDE quotes to expand correctly
-  ISO_FILE=$(ls -t "${ARTIFACTS_DIR}"/harvester-*-"${ARCH}".iso 2>/dev/null | head -1)
+  ISO_FILE=$(ls -t "${ARTIFACTS_DIR}"/"${PRODUCT}"-*-"${ARCH}".iso 2>/dev/null | head -1)
   
   if [ -n "$ISO_FILE" ]; then
-    # Extract version: harvester-(v1.7.0)-amd64.iso
-    VERSION=$(basename "$ISO_FILE" | sed "s/harvester-\(.*\)-${ARCH}\.iso/\1/")
-    PROJECT_PREFIX="harvester-${VERSION}"
+    # Extract version: <product>-(v1.7.0)-amd64.iso
+    VERSION=$(basename "$ISO_FILE" | sed "s/${PRODUCT}-\(.*\)-${ARCH}\.iso/\1/")
+    PROJECT_PREFIX="${PRODUCT}-${VERSION}"
     log "Auto-detected version: $VERSION"
   else
-    error "Could not find ISO file in ${ARTIFACTS_DIR}/ matching pattern 'harvester-*-${ARCH}.iso'"
+    error "Could not find ISO file in ${ARTIFACTS_DIR}/ matching pattern '${PRODUCT}-*-${ARCH}.iso'"
   fi
 else
-  PROJECT_PREFIX="harvester-${VERSION}"
+  PROJECT_PREFIX="${PRODUCT}-${VERSION}"
 fi
 
 ISO_FILE="${ARTIFACTS_DIR}/${PROJECT_PREFIX}-${ARCH}.iso"

@@ -28,12 +28,29 @@ IMG_MOUNT="mnt_oem"
 
 cleanup() {
     echo "🧹 Cleaning up..."
-    if mountpoint -q "$IMG_MOUNT"; then
-        guestunmount "$IMG_MOUNT"
-    fi
+    unmount_image || true
     [ -d "$IMG_MOUNT" ] && rmdir "$IMG_MOUNT"
+    [ -n "$PID_FILE" ] && rm -f "$PID_FILE"
 }
 trap cleanup EXIT
+
+# guestunmount returns before the guestmount process has finished writing to
+# the image. Wait for that process to exit so the image is final (and can be
+# checksummed) when this script returns.
+unmount_image() {
+    mountpoint -q "$IMG_MOUNT" || return 0
+    local pid
+    pid=$(cat "$PID_FILE" 2>/dev/null || true)
+    guestunmount "$IMG_MOUNT"
+    if [ -n "$pid" ]; then
+        for _ in $(seq 1 120); do
+            kill -0 "$pid" 2>/dev/null || return 0
+            sleep 1
+        done
+        echo "❌ Error: guestmount (pid $pid) did not exit after unmount."
+        return 1
+    fi
+}
 
 echo "🔧 Processing Image: $QCOW_IMAGE"
 
@@ -45,7 +62,8 @@ if [ -z "$OEM_DEV" ]; then
     exit 1
 fi
 echo "📂 Mounting OEM partition ($OEM_DEV)..."
-guestmount -a "$QCOW_IMAGE" -m "$OEM_DEV" --rw "$IMG_MOUNT"
+PID_FILE=$(mktemp)
+guestmount -a "$QCOW_IMAGE" -m "$OEM_DEV" --rw --pid-file "$PID_FILE" "$IMG_MOUNT"
 
 # 4. Apply the Patch
 TARGET_FILE="$IMG_MOUNT/harvester.config"
@@ -72,7 +90,7 @@ grep "device:" "$TARGET_FILE" || echo "      (Line successfully removed!)"
 
 # 5. Unmount
 echo "🔒 Unmounting image..."
-guestunmount "$IMG_MOUNT"
+unmount_image
 
 echo "🎉 Success! The hardcoded device has been removed from the image."
 

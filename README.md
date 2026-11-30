@@ -37,9 +37,11 @@ To download Harvester v1.9.1 and convert it to a bootable QCOW2 image (automatic
 make
 ```
 
-### 3. Build an Ironic-Compatible Image
+### 3. Build an Ironic-Compatible Image (Harvester < 1.8 only)
 
-To inject the **Ironic ConfigDrive Hook** (required for OpenStack Ironic deployments using `config-2` labels) and generate the QCOW2 image:
+> **Note:** Ironic ConfigDrive support is built into Harvester starting with v1.8, so `PATCH_IRONIC` is **not needed** for v1.8 and later (including SUSE Virtualization builds). It is only useful for older versions.
+
+To inject the **Ironic ConfigDrive Hook** (required for OpenStack Ironic deployments using `config-2` labels on Harvester older than v1.8) and generate the QCOW2 image:
 
 ```bash
 make PATCH_IRONIC=true
@@ -54,7 +56,8 @@ You can customize the build by passing variables to `make`.
 | Variable | Default | Description |
 | --- | --- | --- |
 | `VERSION` | `v1.9.1` | The Harvester version to download and build. |
-| `PATCH_IRONIC` | `false` | Set to `true` to inject the Ironic compatibility hook. |
+| `PATCH_IRONIC` | `false` | Set to `true` to inject the Ironic compatibility hook. Only needed for Harvester older than v1.8. |
+| `PRIME` | `false` | Set to `true` to build SUSE Virtualization (Prime). Requires `PRIME_BASE_URL`, see below. |
 | `FORMAT` | `qcow2` | Output disk format. Options: `qcow2`, `raw-zst` (produces `*.raw.zst`). |
 | `ARCH` | `amd64` | Architecture to build for. |
 | `BOOT_MODE` | `efi` | Boot firmware type (`efi` or `bios`). |
@@ -83,6 +86,24 @@ Each build also writes a SHA512 manifest next to the image, for example `build-s
 ```bash
 cd build-staging-v1.9.1 && sha512sum -c harvester-v1.9.1-amd64.qcow2.sha512
 ```
+
+---
+
+## 🏢 SUSE Virtualization (Prime)
+
+Set `PRIME=true` to build **SUSE Virtualization** instead of community Harvester. The Prime artifacts are named `suse-virtualization-<version>-*` and are downloaded from a location reserved to SUSE customers.
+**That location is not stored in this repository**: you provide it yourself with the `PRIME_BASE_URL` environment variable. It is the base URL under which one directory per version exists (so that `<PRIME_BASE_URL>/<version>/suse-virtualization-<version>-amd64.iso` is reachable). Use the URL given with your SUSE subscription.
+
+```bash
+export PRIME_BASE_URL='<base URL provided by SUSE>'
+make PRIME=true VERSION=v1.9.1
+```
+
+Notes:
+* Prefer the environment variable to a `make PRIME_BASE_URL=...` argument: the value then stays out of your shell history and process list. The URL is never echoed by the Makefile or the download script.
+* Files are kept in `suse-virtualization-<version>-artifacts/` and built in `build-staging-prime-<version>/`, so community and Prime builds do not overlap.
+* If you already downloaded the artifacts yourself (for example from the SUSE Customer Center), put them in `suse-virtualization-<version>-artifacts/` and `PRIME_BASE_URL` is not needed. Required files: `suse-virtualization-<version>-amd64.iso`, `...-vmlinuz-amd64` and `...-initrd-amd64`. Only the `amd64` architecture is supported by this toolkit.
+* `PRIME` combines with the other variables (`FORMAT`, ...). The ISO checksum is verified against the published `.sha512` as for Harvester.
 
 ---
 

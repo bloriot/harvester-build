@@ -3,7 +3,14 @@
 # Repository configuration
 REPO_OWNER="harvester"
 REPO_NAME="harvester"
-BASE_URL="https://releases.rancher.com/harvester"
+DEFAULT_BASE_URL="https://releases.rancher.com/harvester"
+
+# Optional overrides (used for SUSE Virtualization / Prime builds):
+#   PRODUCT   artifact name prefix (default: harvester)
+#   BASE_URL  location of the "<version>/" directories (default: public Harvester releases)
+# A custom BASE_URL is never printed, so it can stay out of logs.
+PRODUCT="${PRODUCT:-harvester}"
+BASE_URL="${BASE_URL:-$DEFAULT_BASE_URL}"
 
 # Function to get the latest version from GitHub API
 get_latest_version() {
@@ -29,6 +36,10 @@ get_latest_version() {
 
 # 1. Determine which version to use
 if [ -z "$1" ]; then
+    if [ "$BASE_URL" != "$DEFAULT_BASE_URL" ] || [ "$PRODUCT" != "harvester" ]; then
+        echo "❌ Error: a version is required when downloading $PRODUCT from a custom location." >&2
+        exit 1
+    fi
     VERSION=$(get_latest_version)
     echo "✅ Selected latest version: $VERSION"
 else
@@ -40,7 +51,7 @@ fi
 VERSION=$(echo "$VERSION" | xargs)
 
 # Create a directory for the downloads
-DOWNLOAD_DIR="harvester-$VERSION-artifacts"
+DOWNLOAD_DIR="$PRODUCT-$VERSION-artifacts"
 mkdir -p "$DOWNLOAD_DIR"
 cd "$DOWNLOAD_DIR" || exit
 
@@ -49,11 +60,11 @@ echo "----------------------------------------"
 
 # 2. Define the list of artifacts
 FILES=(
-    "harvester-$VERSION-amd64.iso"
-    "harvester-$VERSION-vmlinuz-amd64"
-    "harvester-$VERSION-initrd-amd64"
-    "harvester-$VERSION-rootfs-amd64.squashfs"
-    "harvester-$VERSION-amd64.sha512"
+    "$PRODUCT-$VERSION-amd64.iso"
+    "$PRODUCT-$VERSION-vmlinuz-amd64"
+    "$PRODUCT-$VERSION-initrd-amd64"
+    "$PRODUCT-$VERSION-rootfs-amd64.squashfs"
+    "$PRODUCT-$VERSION-amd64.sha512"
     "version.yaml"
 )
 
@@ -69,15 +80,19 @@ for FILE in "${FILES[@]}"; do
         echo "   [OK] Download complete"
     else
         echo "   [ERROR] Failed to download $FILE."
-        echo "           URL was: $FILE_URL"
+        if [ "$BASE_URL" = "$DEFAULT_BASE_URL" ]; then
+            echo "           URL was: $FILE_URL"
+        else
+            echo "           Check that the custom base URL serves <version>/$FILE"
+        fi
         rm -f "$FILE"
         FAILED=1
     fi
 done
 
 # 4. Verify the ISO against the published SHA512 checksum
-ISO_FILE="harvester-$VERSION-amd64.iso"
-SHA_FILE="harvester-$VERSION-amd64.sha512"
+ISO_FILE="$PRODUCT-$VERSION-amd64.iso"
+SHA_FILE="$PRODUCT-$VERSION-amd64.sha512"
 if [ "$FAILED" -eq 0 ]; then
     echo "🔐 Verifying $ISO_FILE checksum..."
     if grep " $ISO_FILE\$" "$SHA_FILE" | sha512sum -c -; then
